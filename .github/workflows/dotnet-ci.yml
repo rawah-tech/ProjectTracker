@@ -1,0 +1,35 @@
+name: .NET build and tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Ensure generated outputs are not tracked
+        shell: bash
+        run: |
+          if git ls-files | grep -E '(^|/)(bin|obj|TestResults)/'; then
+            echo 'Generated .NET build/test output must not be tracked.' >&2
+            exit 1
+          fi
+          git check-ignore -q ProjectTracker.Api/bin/Debug/net10.0/ProjectTracker.Api.dll
+          git check-ignore -q ProjectTracker.Tests/obj/project.assets.json
+      - name: Restore
+        run: dotnet restore ProjectTracker.slnx
+      - name: Build
+        run: dotnet build ProjectTracker.slnx -c Release --no-restore
+      - name: Run unit tests
+        run: dotnet test ProjectTracker.slnx -c Release --no-build --logger "trx;LogFileName=test-results.trx"
